@@ -12,7 +12,7 @@ class AppStorage(private val context: Context) {
 
     companion object {
         /** Увеличивать при любых улучшениях OCR/парсера, чтобы старый кэш перераспознавался сам после обновления APK. */
-        const val PARSER_VERSION = 2
+        const val PARSER_VERSION = 3
     }
 
     private val prefs = context.getSharedPreferences("poly_schedule_prefs", Context.MODE_PRIVATE)

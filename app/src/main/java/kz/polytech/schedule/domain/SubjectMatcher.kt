@@ -13,20 +13,29 @@ object SubjectMatcher {
 
     // Типичные искажения коротких слов отмены ("нет", "окно") на 600×800 таблицах в Tesseract 5
     private val CANCEL_TOKENS = setOf(
-        "нет", "нег", "нст", "пет", "ист", "иет", "иег", "исг", "нгт", "нсг",
-        "не", "ис", "окно", "окио", "окн0", "оки0", "жоқ", "жок", "-"
+        "нет", "нег", "нст", "пет", "вет", "ист", "иет", "иег", "исг", "нгт", "нсг",
+        "вст", "лст", "пст", "йст", "ест", "мет", "нэт", "не", "ис",
+        "окно", "окио", "окн0", "оки0", "жоқ", "жок", "-"
     )
 
     fun matchSubject(rawSubject: String): MatchedOverrideSubject {
         val norm = normalize(rawSubject)
         if (norm.isBlank()) return MatchedOverrideSubject.UnknownDiscipline(rawSubject.trim())
 
-        // Check cancellation words ("нет", "окно", "-" и частые OCR-искажения вроде "ист", "нст")
-        if (norm in CANCEL_TOKENS) {
+        // Check cancellation words ("нет", "окно", "-") устойчиво к латинским двойникам (c/e/t/o/p) и разрывам пробелом ("и ст")
+        val cyrNorm = foldLookalikesToCyrillic(norm)
+        val cyrCompact = cyrNorm.replace(" ", "")
+        if (cyrNorm in CANCEL_TOKENS || cyrCompact in CANCEL_TOKENS) {
             return MatchedOverrideSubject.Cancelled
         }
         // Short words like "нет" / "окно" with stray punctuation or 1 trailing noise char
-        if (norm.length <= 4 && (norm.startsWith("нет") || norm.startsWith("окн"))) {
+        if (cyrCompact.length <= 4 && (
+                cyrCompact.startsWith("нет") ||
+                cyrCompact.startsWith("ист") ||
+                cyrCompact.startsWith("нст") ||
+                cyrCompact.startsWith("окн")
+            )
+        ) {
             return MatchedOverrideSubject.Cancelled
         }
 
@@ -63,11 +72,26 @@ object SubjectMatcher {
 
     fun isOnlineRoom(rawRoom: String): Boolean {
         val norm = normalize(rawRoom)
-        return norm.contains("онл") || norm.contains("оил") || norm.contains("онп") ||
-            norm.contains("оип") || norm.contains("опл") || norm.contains("0нл") ||
-            norm == "ол" || norm == "он" || norm == "ои" ||
-            norm.contains("online") || norm.contains("дист")
+        if (norm.contains("online") || norm.contains("дист")) return true
+        val cyr = foldLookalikesToCyrillic(norm).replace(" ", "")
+        return cyr.contains("онл") || cyr.contains("оил") || cyr.contains("онп") ||
+            cyr.contains("оип") || cyr.contains("опл") || cyr.contains("0нл") ||
+            cyr == "ол" || cyr == "он" || cyr == "ои"
     }
+
+    private fun foldLookalikesToCyrillic(s: String): String =
+        s.replace('a', 'а')
+            .replace('c', 'с')
+            .replace('e', 'е')
+            .replace('h', 'н')
+            .replace('i', 'и')
+            .replace('k', 'к')
+            .replace('m', 'м')
+            .replace('o', 'о')
+            .replace('p', 'р')
+            .replace('t', 'т')
+            .replace('x', 'х')
+            .replace('y', 'у')
 
     fun formatRoom(rawRoom: String, fallbackRoom: String): String {
         val trimmed = rawRoom.trim()

@@ -167,12 +167,13 @@ object ScheduleResolver {
 
                     is MatchedOverrideSubject.UnknownDiscipline -> {
                         val cleanTitle = matched.cleanTitle.trim()
+                        val compactLen = cleanTitle.count { it.isLetterOrDigit() }
                         val online = SubjectMatcher.isOnlineRoom(override.rawRoom)
                         val hasRoom = override.rawRoom.isNotBlank()
 
                         when {
-                            // Пустой предмет и пустой кабинет (напр. старый кэш или мусорный OCR на строке "нет") -> отмена
-                            cleanTitle.isBlank() && !hasRoom -> {
+                            // Пустой/короткий (<=4 букв) неопознанный OCR-текст без кабинета -> отмена ("нет"/"окно"), а не битая замена
+                            !hasRoom && compactLen <= 4 -> {
                                 if (baseDisc != null) {
                                     items.add(
                                         ResolvedPairItem(

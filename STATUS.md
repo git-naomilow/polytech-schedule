@@ -4,10 +4,10 @@
 
 ## 1. Текущий этап и версия
 
-- **Статус:** Выпущен хотфикс `v1.0.1` (`versionCode = 2`) с фиксом OCR-разбора коротких слов (`нет` / `онл`) и автоперепарсингом кэша.
-- **Версия в Gradle:** `versionName = "1.0.1"`, `versionCode = 2` (`app/build.gradle.kts`), `AppStorage.PARSER_VERSION = 2`.
-- **Последний релиз / тег:** `v1.0.1` (`origin/main`, 2026-12-08) — *Hotfix v1.0.1: fix short-word OCR ("нет"/"онл") and auto-reparse stale cache*.
-- **Последний собранный APK:** `PolySchedule-П-24-67б.apk` (`v1.0.1`, 2026-12-08, release-сборка подписана debug-ключом — можно ставить поверх `v1.0.0` без удаления).
+- **Статус:** Выпущен хотфикс `v1.0.2` (`versionCode = 3`) — узкие ячейки без кабинета нормализуются в `"нет"` прямо в `TableGridParser`, добавлена защита от латинских двойников (`иcт`/`oл`) и разрывов пробелом (`и ст`), версия приложения выведена в Настройках.
+- **Версия в Gradle:** `versionName = "1.0.2"`, `versionCode = 3` (`app/build.gradle.kts`), `AppStorage.PARSER_VERSION = 3`.
+- **Последний релиз / тег:** `v1.0.2` (`origin/main`, 2026-12-08) — *Hotfix v1.0.2: normalize narrow empty-room cells to 'нет' in TableGridParser and show app version*.
+- **Последний собранный APK:** `PolySchedule-П-24-67б-v1.0.2.apk` и `PolySchedule-П-24-67б.apk` (`v1.0.2`, 2026-12-08, release-сборка подписана debug-ключом — ставится поверх прошлых версий без удаления).
 - **Тесты:** `.\gradlew.bat testDebugUnitTest` — **зелёные** (живой тест `@polytech_astana` + офлайн-фикстуры `post_4227.jpg` / `post_4228.jpg` + unit-тесты edge-кейсов OCR).
 
 ## 2. Что уже реализовано

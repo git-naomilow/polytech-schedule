@@ -1,5 +1,7 @@
 package kz.polytech.schedule.parser
 
+import kz.polytech.schedule.domain.MatchedOverrideSubject
+import kz.polytech.schedule.domain.SubjectMatcher
 import kz.polytech.schedule.model.PolytechData
 import kz.polytech.schedule.model.RawPairOverride
 import kotlin.math.max
@@ -97,9 +99,12 @@ object TableGridParser {
                         ocr.recognizeLine(it.pixels, it.w, it.h, digitsOnly = true)
                     }?.trim().orEmpty()
 
+                    val subjColWidth = (cols[4] - cols[3]).coerceAtLeast(1)
+                    val isNarrowSubject = subjImg != null && subjImg.origInkWidth <= (subjColWidth * 0.36f)
+
                     val rawSubj = subjImg?.let {
                         val lineClean = cleanOcrText(ocr.recognizeLine(it.pixels, it.w, it.h, digitsOnly = false))
-                        if (it.origInkWidth <= 36 && (lineClean.isBlank() || lineClean.length <= 4)) {
+                        if (isNarrowSubject && (lineClean.isBlank() || lineClean.length <= 4)) {
                             val wordClean = cleanOcrText(ocr.recognizeWord(it.pixels, it.w, it.h))
                             chooseShortSubjectOcr(lineClean, wordClean)
                         } else {
@@ -117,18 +122,15 @@ object TableGridParser {
                         }
                     }.orEmpty()
 
-                    // Если в ячейке предмета точно есть узкий текст (~"нет"/"окно"), аудитория пуста,
-                    // но OCR не смог выдать ни одной буквы — это отмена пары, а не "пустая замена".
-                    val finalSubj = if (
-                        rawSubj.isBlank() &&
-                        rawRoom.isBlank() &&
-                        subjImg != null &&
-                        roomImg == null &&
-                        subjImg.origInkWidth <= 36
-                    ) {
-                        "нет"
-                    } else {
-                        rawSubj
+                    // В листах замен Политеха для П-24-67б: если в ячейке предмета короткое слово (<=36% ширины колонки,
+                    // как "нет"/"окно" = ~14-22px из ~108px), аудитория пуста и текст не совпал ни с одной известной дисциплиной,
+                    // значит это точно отмена ("нет") — независимо от того, как Tesseract исказил мелкий шрифт ("ист", "пет.", "вет.", "|", "").
+                    val matchedShort = if (rawSubj.isNotBlank()) SubjectMatcher.matchSubject(rawSubj) else null
+                    val finalSubj = when {
+                        matchedShort is MatchedOverrideSubject.Cancelled -> "нет"
+                        isNarrowSubject && roomImg == null && rawRoom.isBlank() &&
+                            matchedShort !is MatchedOverrideSubject.KnownDiscipline -> "нет"
+                        else -> rawSubj
                     }
 
                     val pairs = parsePairNumbers(rawPair)

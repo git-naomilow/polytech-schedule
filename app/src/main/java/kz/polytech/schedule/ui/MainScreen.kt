@@ -23,12 +23,14 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kz.polytech.schedule.data.AppStorage
 import kz.polytech.schedule.model.*
 import java.io.File
 import java.time.DayOfWeek
@@ -604,6 +606,19 @@ private fun SettingsSheet(
                 Spacer(Modifier.width(8.dp))
                 Text("Перераспознать посты из ТГК")
             }
+
+            val ctx = LocalContext.current
+            val versionLabel = remember(ctx) {
+                runCatching {
+                    ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName
+                }.getOrNull() ?: "?"
+            }
+            Text(
+                "PolySchedule v$versionLabel · парсер v${AppStorage.PARSER_VERSION}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            )
         }
     }
 }

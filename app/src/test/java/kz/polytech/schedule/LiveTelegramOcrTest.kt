@@ -259,6 +259,7 @@ class LiveTelegramOcrTest {
             val (px28, w28, h28) = decodeJpegViaPlatformJdk(bytes4228)
             val ov28 = TableGridParser.extractGroupOverrides(px28, w28, h28, ocr)
             assertEquals("4228 pair numbers", listOf(2, 3, 5), ov28.map { it.pairNumber })
+            assertTrue("4228 rawSubject should already normalize to 'нет', got $ov28", ov28.all { it.rawSubject == "нет" })
 
             val date28 = LocalDate.of(2026, 12, 8)
             val res28 = ScheduleResolver.resolveDaySchedule(
@@ -282,11 +283,16 @@ class LiveTelegramOcrTest {
 
     @Test
     fun testOcrEdgeCasesMatchingAndResolution() {
-        // Частые искажения "нет" и "онл"
+        // Частые искажения "нет" и "онл" (включая латинские двойники c/o/t и разрывы пробелом)
         assertEquals(MatchedOverrideSubject.Cancelled, SubjectMatcher.matchSubject("ист"))
+        assertEquals(MatchedOverrideSubject.Cancelled, SubjectMatcher.matchSubject("иcт")) // Latin c
+        assertEquals(MatchedOverrideSubject.Cancelled, SubjectMatcher.matchSubject("и ст"))
+        assertEquals(MatchedOverrideSubject.Cancelled, SubjectMatcher.matchSubject("и.ст"))
+        assertEquals(MatchedOverrideSubject.Cancelled, SubjectMatcher.matchSubject("вет."))
         assertEquals(MatchedOverrideSubject.Cancelled, SubjectMatcher.matchSubject("нст"))
         assertEquals(MatchedOverrideSubject.Cancelled, SubjectMatcher.matchSubject("нег"))
         assertTrue(SubjectMatcher.isOnlineRoom("ол"))
+        assertTrue(SubjectMatcher.isOnlineRoom("oл")) // Latin o
         assertTrue(SubjectMatcher.isOnlineRoom("оил"))
         assertTrue(SubjectMatcher.isOnlineRoom("онп"))
         assertEquals("Онлайн", SubjectMatcher.formatRoom("ол", "1415"))
