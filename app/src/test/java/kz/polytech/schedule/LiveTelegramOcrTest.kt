@@ -1,9 +1,13 @@
 package kz.polytech.schedule
 
 import com.sun.jna.Pointer
+import kz.polytech.schedule.domain.MatchedOverrideSubject
 import kz.polytech.schedule.domain.ScheduleResolver
+import kz.polytech.schedule.domain.SubjectMatcher
 import kz.polytech.schedule.model.BellSettings
+import kz.polytech.schedule.model.ChangeType
 import kz.polytech.schedule.model.DayChangesRecord
+import kz.polytech.schedule.model.RawPairOverride
 import kz.polytech.schedule.parser.CellOcrEngine
 import kz.polytech.schedule.parser.TableGridParser
 import kz.polytech.schedule.parser.TelegramScraper
@@ -40,6 +44,18 @@ class LiveTelegramOcrTest {
                 dir.mkdirs()
                 val safe = result.replace(Regex("[^\\p{L}\\p{N}]+"), "_").take(20)
                 savePng(argbPixels, width, height, File(dir, "%03d_%s_%s.png".format(dumpIdx++, if (digitsOnly) "D" else "T", safe)))
+            }
+            return result
+        }
+
+        override fun recognizeWord(argbPixels: IntArray, width: Int, height: Int): String {
+            api.TessBaseAPISetPageSegMode(handle, ITessAPI.TessPageSegMode.PSM_SINGLE_WORD)
+            val result = recognizeInternal(argbPixels, width, height, "")
+            api.TessBaseAPISetPageSegMode(handle, ITessAPI.TessPageSegMode.PSM_SINGLE_LINE)
+            dumpDir?.let { dir ->
+                dir.mkdirs()
+                val safe = result.replace(Regex("[^\\p{L}\\p{N}]+"), "_").take(20)
+                savePng(argbPixels, width, height, File(dir, "%03d_W_%s.png".format(dumpIdx++, safe)))
             }
             return result
         }
@@ -197,5 +213,101 @@ class LiveTelegramOcrTest {
         }
         File("build/ocr_report.txt").writeText(report.toString(), Charsets.UTF_8)
         assertTrue("OCR mismatches: $failures", failures.isEmpty())
+    }
+
+    @Test
+    fun testFixtureSheets4227And4228() {
+        val tessDir = File("src/main/assets/tessdata").takeIf { it.exists() }
+            ?: File("app/src/main/assets/tessdata")
+        assertTrue("rus.traineddata must exist", File(tessDir, "rus.traineddata").exists())
+
+        val bytes4227 = requireNotNull(javaClass.classLoader?.getResourceAsStream("sheets/post_4227.jpg")) {
+            "Missing test fixture sheets/post_4227.jpg"
+        }.use { it.readBytes() }
+        val bytes4228 = requireNotNull(javaClass.classLoader?.getResourceAsStream("sheets/post_4228.jpg")) {
+            "Missing test fixture sheets/post_4228.jpg"
+        }.use { it.readBytes() }
+
+        RawTessEngine(tessDir).use { ocr ->
+            // --- Пост 4227 (Пн, 07.12.2026): 2=Дүйсен 3219, 3=Абдрахманова Онлайн, 4=Отменена ---
+            val (px27, w27, h27) = decodeJpegViaPlatformJdk(bytes4227)
+            val ov27 = TableGridParser.extractGroupOverrides(px27, w27, h27, ocr)
+            assertEquals("4227 pair numbers", listOf(2, 3, 4), ov27.map { it.pairNumber })
+
+            val date27 = LocalDate.of(2026, 12, 7)
+            val res27 = ScheduleResolver.resolveDaySchedule(
+                date27,
+                BellSettings(),
+                DayChangesRecord(date27, 4227, "", "07.12", ov27)
+            ).associateBy { it.pairNumber }
+
+            assertEquals(ChangeType.NONE, res27[1]!!.changeType)
+            assertEquals("Дүйсен", res27[2]!!.teacherSurname)
+            assertEquals("3219", res27[2]!!.room)
+            assertEquals(ChangeType.REPLACED, res27[2]!!.changeType)
+
+            assertEquals("Абдрахманова", res27[3]!!.teacherSurname)
+            assertTrue("Pair 3 must be online, got room=${res27[3]!!.room}", res27[3]!!.isOnline)
+            assertEquals("Онлайн", res27[3]!!.room)
+            assertEquals(ChangeType.ONLINE, res27[3]!!.changeType)
+
+            assertTrue("Pair 4 must be cancelled", res27[4]!!.isCancelled)
+            assertEquals(ChangeType.CANCELLED, res27[4]!!.changeType)
+            assertEquals("Абдрахманова", res27[4]!!.teacherSurname)
+
+            // --- Пост 4228 (Вт, 08.12.2026): 2=Отменена, 3=Отменена, 4=Стасишина 1406, 5=Отменена ---
+            val (px28, w28, h28) = decodeJpegViaPlatformJdk(bytes4228)
+            val ov28 = TableGridParser.extractGroupOverrides(px28, w28, h28, ocr)
+            assertEquals("4228 pair numbers", listOf(2, 3, 5), ov28.map { it.pairNumber })
+
+            val date28 = LocalDate.of(2026, 12, 8)
+            val res28 = ScheduleResolver.resolveDaySchedule(
+                date28,
+                BellSettings(),
+                DayChangesRecord(date28, 4228, "", "08.12", ov28)
+            ).associateBy { it.pairNumber }
+
+            assertTrue(res28[1]!!.isEmptySlot)
+            assertTrue("Pair 2 must be cancelled, got ${res28[2]}", res28[2]!!.isCancelled)
+            assertEquals(ChangeType.CANCELLED, res28[2]!!.changeType)
+            assertTrue("Pair 3 must be cancelled, got ${res28[3]}", res28[3]!!.isCancelled)
+            assertEquals(ChangeType.CANCELLED, res28[3]!!.changeType)
+            assertEquals("Стасишина", res28[4]!!.teacherSurname)
+            assertEquals("1406", res28[4]!!.room)
+            assertEquals(ChangeType.NONE, res28[4]!!.changeType)
+            assertTrue("Pair 5 must be cancelled, got ${res28[5]}", res28[5]!!.isCancelled)
+            assertEquals(ChangeType.CANCELLED, res28[5]!!.changeType)
+        }
+    }
+
+    @Test
+    fun testOcrEdgeCasesMatchingAndResolution() {
+        // Частые искажения "нет" и "онл"
+        assertEquals(MatchedOverrideSubject.Cancelled, SubjectMatcher.matchSubject("ист"))
+        assertEquals(MatchedOverrideSubject.Cancelled, SubjectMatcher.matchSubject("нст"))
+        assertEquals(MatchedOverrideSubject.Cancelled, SubjectMatcher.matchSubject("нег"))
+        assertTrue(SubjectMatcher.isOnlineRoom("ол"))
+        assertTrue(SubjectMatcher.isOnlineRoom("оил"))
+        assertTrue(SubjectMatcher.isOnlineRoom("онп"))
+        assertEquals("Онлайн", SubjectMatcher.formatRoom("ол", "1415"))
+
+        // Защита от пустых строк из старого кэша (как было на 4 паре 07.12)
+        val monday = LocalDate.of(2026, 12, 7)
+        val staleRecord = DayChangesRecord(
+            targetDate = monday,
+            postId = 4227,
+            imageUrl = "",
+            caption = "",
+            overrides = listOf(
+                RawPairOverride(3, "", "ол"),
+                RawPairOverride(4, "", "")
+            )
+        )
+        val resolved = ScheduleResolver.resolveDaySchedule(monday, BellSettings(), staleRecord).associateBy { it.pairNumber }
+        assertTrue(resolved[3]!!.isOnline)
+        assertEquals("Онлайн", resolved[3]!!.room)
+        assertEquals("Абдрахманова", resolved[3]!!.teacherSurname)
+        assertTrue(resolved[4]!!.isCancelled)
+        assertEquals(ChangeType.CANCELLED, resolved[4]!!.changeType)
     }
 }

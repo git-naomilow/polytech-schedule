@@ -9,6 +9,10 @@ import kotlin.math.roundToInt
 interface CellOcrEngine {
     fun recognizeLine(argbPixels: IntArray, width: Int, height: Int, digitsOnly: Boolean = false): String
 
+    /** Распознать одно короткое слово (PSM_SINGLE_WORD — устойчивее на "нет", "онл", "окно", "с/з"). */
+    fun recognizeWord(argbPixels: IntArray, width: Int, height: Int): String =
+        recognizeLine(argbPixels, width, height, digitsOnly = false)
+
     /** Распознать ОДИН символ — цифру номера пары (1..6). */
     fun recognizeSingleDigit(argbPixels: IntArray, width: Int, height: Int): String =
         recognizeLine(argbPixels, width, height, digitsOnly = true)
@@ -94,21 +98,47 @@ object TableGridParser {
                     }?.trim().orEmpty()
 
                     val rawSubj = subjImg?.let {
-                        ocr.recognizeLine(it.pixels, it.w, it.h, digitsOnly = false)
-                    }?.trim().orEmpty()
+                        val lineClean = cleanOcrText(ocr.recognizeLine(it.pixels, it.w, it.h, digitsOnly = false))
+                        if (it.origInkWidth <= 36 && (lineClean.isBlank() || lineClean.length <= 4)) {
+                            val wordClean = cleanOcrText(ocr.recognizeWord(it.pixels, it.w, it.h))
+                            chooseShortSubjectOcr(lineClean, wordClean)
+                        } else {
+                            lineClean
+                        }
+                    }.orEmpty()
 
                     val rawRoom = roomImg?.let {
-                        ocr.recognizeLine(it.pixels, it.w, it.h, digitsOnly = false)
-                    }?.trim().orEmpty()
+                        val lineClean = cleanRoomText(ocr.recognizeLine(it.pixels, it.w, it.h, digitsOnly = false))
+                        if (isConfidentRoom(lineClean)) {
+                            lineClean
+                        } else {
+                            val wordClean = cleanRoomText(ocr.recognizeWord(it.pixels, it.w, it.h))
+                            if (isConfidentRoom(wordClean)) wordClean else lineClean.ifBlank { wordClean }
+                        }
+                    }.orEmpty()
+
+                    // Если в ячейке предмета точно есть узкий текст (~"нет"/"окно"), аудитория пуста,
+                    // но OCR не смог выдать ни одной буквы — это отмена пары, а не "пустая замена".
+                    val finalSubj = if (
+                        rawSubj.isBlank() &&
+                        rawRoom.isBlank() &&
+                        subjImg != null &&
+                        roomImg == null &&
+                        subjImg.origInkWidth <= 36
+                    ) {
+                        "нет"
+                    } else {
+                        rawSubj
+                    }
 
                     val pairs = parsePairNumbers(rawPair)
-                    if (pairs.isNotEmpty() && (rawSubj.isNotBlank() || rawRoom.isNotBlank())) {
+                    if (pairs.isNotEmpty() && (finalSubj.isNotBlank() || rawRoom.isNotBlank())) {
                         for (p in pairs) {
                             overrides.add(
                                 RawPairOverride(
                                     pairNumber = p,
-                                    rawSubject = cleanOcrText(rawSubj),
-                                    rawRoom = cleanRoomText(rawRoom),
+                                    rawSubject = finalSubj,
+                                    rawRoom = rawRoom,
                                     subgroup = rawSub
                                 )
                             )
@@ -216,7 +246,7 @@ object TableGridParser {
         }
     }
 
-    internal class CellBitmap(val pixels: IntArray, val w: Int, val h: Int)
+    internal class CellBitmap(val pixels: IntArray, val w: Int, val h: Int, val origInkWidth: Int)
 
     private fun prepareCellImage(
         src: IntArray,
@@ -237,27 +267,44 @@ object TableGridParser {
         val ch = iy2 - iy1
         if (cw < 4 || ch < 4) return null
 
-        // Check ink presence and find darkest pixel for adaptive contrast stretching
+        // Check ink presence, darkest pixel, and tight ink bounding box so short words
+        // ("нет", "онл") don't drown in 80% empty trailing whitespace during LSTM OCR.
         var inkCount = 0
         var minLum = 255
+        var bx0 = Int.MAX_VALUE
+        var bx1 = -1
+        var by0 = Int.MAX_VALUE
+        var by1 = -1
         for (y in iy1 until iy2) {
             val rowOff = y * srcW
             for (x in ix1 until ix2) {
                 val lum = luminance(src[rowOff + x])
                 if (lum < minLum) minLum = lum
                 if (lum < 185) inkCount++
+                if (lum < 210) {
+                    if (x < bx0) bx0 = x
+                    if (x > bx1) bx1 = x
+                    if (y < by0) by0 = y
+                    if (y > by1) by1 = y
+                }
             }
         }
-        if (inkCount < 4 || minLum > 175) return null
+        if (inkCount < 4 || minLum > 175 || bx1 < bx0 || by1 < by0) return null
 
-        return upscaleRegion(src, srcW, ix1, iy1, ix2, iy2, scale = 4, pad = 16, minLum = minLum)
+        val origInkW = bx1 - bx0 + 1
+        val cx1 = (bx0 - 2).coerceIn(ix1, ix2 - 1)
+        val cx2 = (bx1 + 3).coerceIn(cx1 + 1, ix2)
+        val cy1 = (by0 - 2).coerceIn(iy1, iy2 - 1)
+        val cy2 = (by1 + 3).coerceIn(cy1 + 1, iy2)
+
+        return upscaleRegion(src, srcW, cx1, cy1, cx2, cy2, scale = 4, pad = 24, minLum = minLum, origInkWidth = origInkW)
     }
 
     /** Билинейный апскейл области + растяжка контраста; на выходе белый фон с полями. */
     private fun upscaleRegion(
         src: IntArray, srcW: Int,
         ix1: Int, iy1: Int, ix2: Int, iy2: Int,
-        scale: Int, pad: Int, minLum: Int
+        scale: Int, pad: Int, minLum: Int, origInkWidth: Int
     ): CellBitmap {
         val cw = ix2 - ix1
         val ch = iy2 - iy1
@@ -292,7 +339,7 @@ object TableGridParser {
                 out[(oy + pad) * outW + (ox + pad)] = (0xFF shl 24) or (stretched shl 16) or (stretched shl 8) or stretched
             }
         }
-        return CellBitmap(out, outW, outH)
+        return CellBitmap(out, outW, outH, origInkWidth)
     }
 
     /**
@@ -421,6 +468,20 @@ object TableGridParser {
         return digits
     }
 
+    private fun chooseShortSubjectOcr(lineClean: String, wordClean: String): String {
+        val cancelWords = setOf("нет", "окно", "жоқ", "жок")
+        if (lineClean.lowercase() in cancelWords) return lineClean
+        if (wordClean.lowercase() in cancelWords) return wordClean
+        if (lineClean.isBlank()) return wordClean
+        if (wordClean.isBlank()) return lineClean
+        val lineLetters = lineClean.count { it.isLetter() }
+        val wordLetters = wordClean.count { it.isLetter() }
+        return if (wordLetters > lineLetters) wordClean else lineClean
+    }
+
+    private fun isConfidentRoom(cleaned: String): Boolean =
+        cleaned == "онл" || cleaned == "с/з" || cleaned == "Акт. зал" || cleaned.any { it.isDigit() }
+
     private fun cleanOcrText(raw: String): String =
         raw.replace('\n', ' ')
             .replace(Regex("[|\\[\\]{}~`]+"), "")
@@ -430,8 +491,11 @@ object TableGridParser {
     private fun cleanRoomText(raw: String): String {
         val t = cleanOcrText(raw)
         if (t.isBlank()) return ""
-        val lower = t.lowercase()
-        if (lower.contains("онл") || lower.contains("ohl") || lower.contains("онп") || lower == "оил") {
+        val lower = t.lowercase().trimEnd('.', ',', ';', ':')
+        if (lower.contains("онл") || lower.contains("ohl") || lower.contains("онп") ||
+            lower.contains("оил") || lower.contains("оип") || lower.contains("опл") ||
+            lower.contains("0нл") || lower == "ол" || lower == "он" || lower == "ои"
+        ) {
             return "онл"
         }
         if (lower.contains("с/з") || lower.contains("с/3") || lower.contains("спорт") || lower == "сз") {

@@ -53,7 +53,8 @@ data class DayChangesRecord(
     val imageUrl: String,
     val caption: String,
     val overrides: List<RawPairOverride>,
-    val parsedAtEpochMs: Long = System.currentTimeMillis()
+    val parsedAtEpochMs: Long = System.currentTimeMillis(),
+    val parserVersion: Int = 1
 )
 
 data class ResolvedPairItem(

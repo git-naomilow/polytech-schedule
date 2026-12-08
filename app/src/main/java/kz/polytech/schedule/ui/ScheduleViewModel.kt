@@ -159,10 +159,12 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
                     val apiKey = storage.getGeminiApiKey()
 
                     // Check up to 3 most recent schedule posts (e.g. today & tomorrow)
+                    val parsedDates = mutableSetOf<LocalDate>()
                     for (post in posts.take(3)) {
                         val existing = storage.loadDayChanges(post.targetDate)
                         val sheetExists = storage.getCachedSheetFile(post.postId) != null
-                        if (!forceReparse && existing != null && existing.postId == post.postId && sheetExists) {
+                        val isParserCurrent = (existing?.parserVersion ?: 0) >= AppStorage.PARSER_VERSION
+                        if (!forceReparse && existing != null && existing.postId == post.postId && sheetExists && isParserCurrent) {
                             continue
                         }
 
@@ -182,10 +184,33 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
                             postId = post.postId,
                             imageUrl = post.imageUrl,
                             caption = post.caption,
-                            overrides = overrides
+                            overrides = overrides,
+                            parserVersion = AppStorage.PARSER_VERSION
                         )
                         storage.saveDayChanges(record, imgBytes)
+                        parsedDates.add(post.targetDate)
                         newlyParsedCount++
+                    }
+
+                    // Если после обновления APK в кэше остались записи от старой версии парсера
+                    // (напр. пост уже удалили из ТГК, но jpg лежит локально) — перераспознаём их офлайн.
+                    val today = LocalDate.now()
+                    for (cached in storage.loadAllDayChanges()) {
+                        if (cached.targetDate in parsedDates) continue
+                        if (cached.parserVersion >= AppStorage.PARSER_VERSION) continue
+                        if (cached.targetDate.isBefore(today.minusDays(7))) continue
+                        val cachedFile = storage.getCachedSheetFile(cached.postId) ?: continue
+                        runCatching {
+                            val overrides = parseBytesLocally(cachedFile.readBytes())
+                            storage.saveDayChanges(
+                                cached.copy(
+                                    overrides = overrides,
+                                    parsedAtEpochMs = System.currentTimeMillis(),
+                                    parserVersion = AppStorage.PARSER_VERSION
+                                )
+                            )
+                            newlyParsedCount++
+                        }
                     }
 
                     if (newlyParsedCount > 0) {

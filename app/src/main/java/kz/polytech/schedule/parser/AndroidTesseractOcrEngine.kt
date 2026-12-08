@@ -52,6 +52,22 @@ class AndroidTesseractOcrEngine(context: Context) : CellOcrEngine, AutoCloseable
     }
 
     @Synchronized
+    override fun recognizeWord(argbPixels: IntArray, width: Int, height: Int): String {
+        val bmp = Bitmap.createBitmap(argbPixels, width, height, Bitmap.Config.ARGB_8888)
+        try {
+            tessApi.pageSegMode = TessBaseAPI.PageSegMode.PSM_SINGLE_WORD
+            tessApi.setVariable(TessBaseAPI.VAR_CHAR_WHITELIST, "")
+            tessApi.setImage(bmp)
+            val text = tessApi.utF8Text?.trim().orEmpty()
+            tessApi.clear()
+            return text
+        } finally {
+            tessApi.pageSegMode = TessBaseAPI.PageSegMode.PSM_SINGLE_LINE
+            bmp.recycle()
+        }
+    }
+
+    @Synchronized
     override fun recognizeSingleDigit(argbPixels: IntArray, width: Int, height: Int): String {
         val bmp = Bitmap.createBitmap(argbPixels, width, height, Bitmap.Config.ARGB_8888)
         try {

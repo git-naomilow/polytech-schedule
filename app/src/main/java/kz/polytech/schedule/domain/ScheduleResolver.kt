@@ -166,34 +166,115 @@ object ScheduleResolver {
                     }
 
                     is MatchedOverrideSubject.UnknownDiscipline -> {
+                        val cleanTitle = matched.cleanTitle.trim()
                         val online = SubjectMatcher.isOnlineRoom(override.rawRoom)
-                        val resolvedRoom = SubjectMatcher.formatRoom(override.rawRoom, "Уточнить")
-                        val changeType = if (baseDisc == null) ChangeType.ADDED else ChangeType.REPLACED
-                        val badge = if (baseDisc == null) {
-                            "Добавлена пара"
-                        } else {
-                            "Замена • вместо ${baseDisc.teacherGenitive}"
-                        }
+                        val hasRoom = override.rawRoom.isNotBlank()
 
-                        items.add(
-                            ResolvedPairItem(
-                                pairNumber = pairNum,
-                                timeSlot = slot,
-                                isCancelled = false,
-                                isEmptySlot = false,
-                                isOnline = online,
-                                subjectTitle = matched.cleanTitle,
-                                shortTitle = matched.cleanTitle,
-                                teacherFull = "По замене",
-                                teacherSurname = matched.cleanTitle,
-                                room = resolvedRoom,
-                                changeType = changeType,
-                                changeBadgeText = badge,
-                                previousTeacherFull = baseDisc?.teacherFull,
-                                previousSubjectTitle = baseDisc?.fullTitle,
-                                previousRoom = baseRoom.takeIf { it.isNotBlank() }
-                            )
-                        )
+                        when {
+                            // Пустой предмет и пустой кабинет (напр. старый кэш или мусорный OCR на строке "нет") -> отмена
+                            cleanTitle.isBlank() && !hasRoom -> {
+                                if (baseDisc != null) {
+                                    items.add(
+                                        ResolvedPairItem(
+                                            pairNumber = pairNum,
+                                            timeSlot = slot,
+                                            isCancelled = true,
+                                            isEmptySlot = false,
+                                            isOnline = false,
+                                            subjectTitle = baseDisc.fullTitle,
+                                            shortTitle = baseDisc.shortTitle,
+                                            teacherFull = baseDisc.teacherFull,
+                                            teacherSurname = baseDisc.teacherSurname,
+                                            room = "Нет пары",
+                                            changeType = ChangeType.CANCELLED,
+                                            changeBadgeText = "Отменена (${baseDisc.teacherFull})",
+                                            previousTeacherFull = baseDisc.teacherFull,
+                                            previousSubjectTitle = baseDisc.fullTitle,
+                                            previousRoom = baseRoom
+                                        )
+                                    )
+                                } else {
+                                    items.add(
+                                        ResolvedPairItem(
+                                            pairNumber = pairNum,
+                                            timeSlot = slot,
+                                            isCancelled = false,
+                                            isEmptySlot = true,
+                                            isOnline = false,
+                                            subjectTitle = "",
+                                            shortTitle = "",
+                                            teacherFull = "",
+                                            teacherSurname = "",
+                                            room = "",
+                                            changeType = ChangeType.NONE,
+                                            changeBadgeText = null
+                                        )
+                                    )
+                                }
+                            }
+                            // Пустой предмет, но есть кабинет/онлайн и есть базовая пара -> считаем переносом кабинета/онлайн
+                            cleanTitle.isBlank() && baseDisc != null -> {
+                                val resolvedRoom = SubjectMatcher.formatRoom(override.rawRoom, baseRoom)
+                                val changeType = if (online) ChangeType.ONLINE else ChangeType.ROOM_CHANGED
+                                val badge = if (online) {
+                                    "Переведена в онлайн (был каб. $baseRoom)"
+                                } else {
+                                    "Смена кабинета (был $baseRoom)"
+                                }
+                                items.add(
+                                    ResolvedPairItem(
+                                        pairNumber = pairNum,
+                                        timeSlot = slot,
+                                        isCancelled = false,
+                                        isEmptySlot = false,
+                                        isOnline = online,
+                                        subjectTitle = baseDisc.fullTitle,
+                                        shortTitle = baseDisc.shortTitle,
+                                        teacherFull = baseDisc.teacherFull,
+                                        teacherSurname = baseDisc.teacherSurname,
+                                        room = resolvedRoom,
+                                        changeType = changeType,
+                                        changeBadgeText = badge,
+                                        previousTeacherFull = baseDisc.teacherFull,
+                                        previousSubjectTitle = baseDisc.fullTitle,
+                                        previousRoom = baseRoom.takeIf { it.isNotBlank() }
+                                    )
+                                )
+                            }
+                            else -> {
+                                val displayTitle = cleanTitle.ifBlank { "Замена (см. фото из ТГК)" }
+                                val resolvedRoom = SubjectMatcher.formatRoom(override.rawRoom, "Уточнить")
+                                val changeType = if (baseDisc == null) ChangeType.ADDED else ChangeType.REPLACED
+                                val badge = if (baseDisc == null) {
+                                    if (online) "Добавлена • Онлайн" else "Добавлена пара"
+                                } else {
+                                    buildString {
+                                        append("Замена • вместо ${baseDisc.teacherGenitive}")
+                                        if (online) append(" • Онлайн")
+                                    }
+                                }
+
+                                items.add(
+                                    ResolvedPairItem(
+                                        pairNumber = pairNum,
+                                        timeSlot = slot,
+                                        isCancelled = false,
+                                        isEmptySlot = false,
+                                        isOnline = online,
+                                        subjectTitle = displayTitle,
+                                        shortTitle = displayTitle,
+                                        teacherFull = "По замене",
+                                        teacherSurname = displayTitle,
+                                        room = resolvedRoom,
+                                        changeType = changeType,
+                                        changeBadgeText = badge,
+                                        previousTeacherFull = baseDisc?.teacherFull,
+                                        previousSubjectTitle = baseDisc?.fullTitle,
+                                        previousRoom = baseRoom.takeIf { it.isNotBlank() }
+                                    )
+                                )
+                            }
+                        }
                     }
                 }
             }

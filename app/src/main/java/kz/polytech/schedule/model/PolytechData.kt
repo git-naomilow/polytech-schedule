@@ -72,7 +72,7 @@ object PolytechData {
             teacherAccusative = "Стасишину",
             teacherGenitive = "Стасишиной",
             defaultRoom = "1406",
-            keywords = listOf("созд.мак", "создавать мак", "макеты веб", "макеты web", "мак.веб")
+            keywords = listOf("созд.мак", "создав.мак", "создавать мак", "макеты веб", "макеты web", "мак.веб")
         ),
         DisciplineInfo(
             id = "os_setup_duisen",

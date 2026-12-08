@@ -11,17 +11,21 @@ sealed class MatchedOverrideSubject {
 
 object SubjectMatcher {
 
+    // Типичные искажения коротких слов отмены ("нет", "окно") на 600×800 таблицах в Tesseract 5
+    private val CANCEL_TOKENS = setOf(
+        "нет", "нег", "нст", "пет", "ист", "иет", "иег", "исг", "нгт", "нсг",
+        "не", "ис", "окно", "окио", "окн0", "оки0", "жоқ", "жок", "-"
+    )
+
     fun matchSubject(rawSubject: String): MatchedOverrideSubject {
         val norm = normalize(rawSubject)
         if (norm.isBlank()) return MatchedOverrideSubject.UnknownDiscipline(rawSubject.trim())
 
-        // Check cancellation words ("нет", "окно", "-")
-        if (norm == "нет" || norm == "нег" || norm == "нст" || norm == "пет" ||
-            norm == "окно" || norm == "окио" || norm == "жоқ" || norm == "-"
-        ) {
+        // Check cancellation words ("нет", "окно", "-" и частые OCR-искажения вроде "ист", "нст")
+        if (norm in CANCEL_TOKENS) {
             return MatchedOverrideSubject.Cancelled
         }
-        // Short words like "нет" with stray punctuation
+        // Short words like "нет" / "окно" with stray punctuation or 1 trailing noise char
         if (norm.length <= 4 && (norm.startsWith("нет") || norm.startsWith("окн"))) {
             return MatchedOverrideSubject.Cancelled
         }
@@ -59,7 +63,10 @@ object SubjectMatcher {
 
     fun isOnlineRoom(rawRoom: String): Boolean {
         val norm = normalize(rawRoom)
-        return norm.contains("онл") || norm == "оил" || norm == "онп" || norm.contains("online") || norm.contains("дист")
+        return norm.contains("онл") || norm.contains("оил") || norm.contains("онп") ||
+            norm.contains("оип") || norm.contains("опл") || norm.contains("0нл") ||
+            norm == "ол" || norm == "он" || norm == "ои" ||
+            norm.contains("online") || norm.contains("дист")
     }
 
     fun formatRoom(rawRoom: String, fallbackRoom: String): String {

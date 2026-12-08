@@ -10,6 +10,11 @@ import java.time.LocalTime
 
 class AppStorage(private val context: Context) {
 
+    companion object {
+        /** Увеличивать при любых улучшениях OCR/парсера, чтобы старый кэш перераспознавался сам после обновления APK. */
+        const val PARSER_VERSION = 2
+    }
+
     private val prefs = context.getSharedPreferences("poly_schedule_prefs", Context.MODE_PRIVATE)
     private val sheetsDir = File(context.filesDir, "tg_sheets").apply { mkdirs() }
 
@@ -72,6 +77,7 @@ class AppStorage(private val context: Context) {
             put("imageUrl", record.imageUrl)
             put("caption", record.caption)
             put("parsedAt", record.parsedAtEpochMs)
+            put("parserVersion", record.parserVersion)
             val arr = JSONArray()
             for (ov in record.overrides) {
                 arr.put(
@@ -119,9 +125,21 @@ class AppStorage(private val context: Context) {
                 imageUrl = obj.optString("imageUrl", ""),
                 caption = obj.optString("caption", ""),
                 overrides = list,
-                parsedAtEpochMs = obj.optLong("parsedAt", 0L)
+                parsedAtEpochMs = obj.optLong("parsedAt", 0L),
+                parserVersion = obj.optInt("parserVersion", 1)
             )
         }.getOrNull()
+    }
+
+    fun loadAllDayChanges(): List<DayChangesRecord> {
+        val result = mutableListOf<DayChangesRecord>()
+        for (key in prefs.all.keys) {
+            if (!key.startsWith("changes_")) continue
+            val dateStr = key.removePrefix("changes_")
+            val date = runCatching { LocalDate.parse(dateStr) }.getOrNull() ?: continue
+            loadDayChanges(date)?.let(result::add)
+        }
+        return result
     }
 
     fun getCachedSheetFile(postId: Int): File? {
