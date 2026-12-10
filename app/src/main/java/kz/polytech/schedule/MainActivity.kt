@@ -5,6 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import kz.polytech.schedule.ui.MainScreen
 import kz.polytech.schedule.ui.ScheduleViewModel
 import kz.polytech.schedule.ui.theme.PolyScheduleTheme
@@ -17,7 +19,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            PolyScheduleTheme {
+            val uiState by viewModel.uiState.collectAsState()
+            PolyScheduleTheme(accentTheme = uiState.accentTheme) {
                 MainScreen(viewModel)
             }
         }

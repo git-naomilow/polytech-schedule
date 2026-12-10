@@ -161,4 +161,10 @@ class AppStorage(private val context: Context) {
     fun setGeminiApiKey(key: String) {
         prefs.edit().putString("gemini_api_key", key.trim()).apply()
     }
+
+    fun getAccentThemeName(): String = prefs.getString("accent_theme", "DYNAMIC") ?: "DYNAMIC"
+
+    fun setAccentThemeName(name: String) {
+        prefs.edit().putString("accent_theme", name).apply()
+    }
 }

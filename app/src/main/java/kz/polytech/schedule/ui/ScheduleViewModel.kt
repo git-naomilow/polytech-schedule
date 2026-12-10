@@ -19,6 +19,7 @@ import kz.polytech.schedule.parser.AndroidTesseractOcrEngine
 import kz.polytech.schedule.parser.GeminiVisionParser
 import kz.polytech.schedule.parser.TableGridParser
 import kz.polytech.schedule.parser.TelegramScraper
+import kz.polytech.schedule.ui.theme.AccentTheme
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
@@ -32,6 +33,7 @@ data class UiState(
     val todayMoment: CurrentMomentState = CurrentMomentState.DayOffNoClasses,
     val changesRecordForSelectedDate: DayChangesRecord? = null,
     val teacherSummaryForSelectedDate: List<String> = emptyList(),
+    val datesWithChanges: Set<LocalDate> = emptySet(),
     val cachedSheetFile: File? = null,
     val showTeacherSummaryDialog: Boolean = false,
     val summaryDialogDate: LocalDate = LocalDate.now(),
@@ -39,7 +41,8 @@ data class UiState(
     val summaryDialogLineup: List<String> = emptyList(),
     val isSyncing: Boolean = false,
     val syncStatusMessage: String? = null,
-    val geminiApiKey: String = ""
+    val geminiApiKey: String = "",
+    val accentTheme: AccentTheme = AccentTheme.DYNAMIC
 )
 
 class ScheduleViewModel(application: Application) : AndroidViewModel(application) {
@@ -53,6 +56,9 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
     init {
         val initialBell = storage.loadBellSettings()
         val apiKey = storage.getGeminiApiKey()
+        val initialAccent = runCatching {
+            AccentTheme.valueOf(storage.getAccentThemeName())
+        }.getOrDefault(AccentTheme.DYNAMIC)
         val today = LocalDate.now()
         _uiState.update {
             it.copy(
@@ -60,7 +66,8 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
                 selectedDate = today,
                 nowTime = LocalTime.now(),
                 bellSettings = initialBell,
-                geminiApiKey = apiKey
+                geminiApiKey = apiKey,
+                accentTheme = initialAccent
             )
         }
         recomputeSchedule(checkMorningPopup = true)
@@ -100,6 +107,11 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
     fun updateGeminiApiKey(key: String) {
         storage.setGeminiApiKey(key)
         _uiState.update { it.copy(geminiApiKey = key.trim()) }
+    }
+
+    fun updateAccentTheme(theme: AccentTheme) {
+        storage.setAccentThemeName(theme.name)
+        _uiState.update { it.copy(accentTheme = theme) }
     }
 
     fun openTeacherSummaryForSelectedDate() {
@@ -270,6 +282,10 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
             ScheduleResolver.buildTeacherChangesSummary(selDate, selPairs)
         }
         val sheetFile = selRecord?.let { storage.getCachedSheetFile(it.postId) }
+        val changedDates = storage.loadAllDayChanges()
+            .filter { it.overrides.isNotEmpty() }
+            .map { it.targetDate }
+            .toSet()
 
         var triggerMorningDialog = st.showTeacherSummaryDialog
         var dialogDate = st.summaryDialogDate
@@ -295,6 +311,7 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
                 todayMoment = todayMoment,
                 changesRecordForSelectedDate = selRecord,
                 teacherSummaryForSelectedDate = selSummary,
+                datesWithChanges = changedDates,
                 cachedSheetFile = sheetFile,
                 showTeacherSummaryDialog = triggerMorningDialog,
                 summaryDialogDate = dialogDate,
