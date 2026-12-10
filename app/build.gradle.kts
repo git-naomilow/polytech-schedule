@@ -12,8 +12,8 @@ android {
         applicationId = "kz.polytech.schedule"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.1.0"
+        versionCode = 5
+        versionName = "1.2.0"
     }
 
     buildTypes {
@@ -57,6 +57,10 @@ dependencies {
     implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+
+    // Jetpack Glance AppWidgets + Material 3 theming
+    implementation("androidx.glance:glance-appwidget:1.1.1")
+    implementation("androidx.glance:glance-material3:1.1.1")
 
     // On-device Cyrillic OCR (Tesseract 5 for Android, offline, no API keys needed)
     implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")

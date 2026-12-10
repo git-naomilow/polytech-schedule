@@ -167,4 +167,17 @@ class AppStorage(private val context: Context) {
     fun setAccentThemeName(name: String) {
         prefs.edit().putString("accent_theme", name).apply()
     }
+
+    fun getCountdownFormatName(): String =
+        prefs.getString("countdown_format", CountdownFormat.MINUTES.name) ?: CountdownFormat.MINUTES.name
+
+    fun setCountdownFormatName(name: String) {
+        prefs.edit().putString("countdown_format", name).apply()
+    }
+
+    fun getAppFontName(): String = prefs.getString("app_font", "SYSTEM") ?: "SYSTEM"
+
+    fun setAppFontName(name: String) {
+        prefs.edit().putString("app_font", name).apply()
+    }
 }

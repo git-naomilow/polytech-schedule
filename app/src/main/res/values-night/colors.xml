@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_dyn_primary">#ADC6FF</color>
+    <color name="widget_dyn_on_primary">#002E6B</color>
+    <color name="widget_dyn_primary_container">#0C4397</color>
+    <color name="widget_dyn_on_primary_container">#D8E2FF</color>
+    <color name="widget_dyn_on_primary_muted">#B6C8F4</color>
+    <color name="widget_dyn_secondary_container">#3F4759</color>
+    <color name="widget_dyn_on_secondary_container">#DBE2F9</color>
+    <color name="widget_dyn_on_secondary_muted">#B7C0D6</color>
+    <color name="widget_dyn_error_container">#690005</color>
+    <color name="widget_dyn_on_error_container">#FFDAD6</color>
+    <color name="widget_dyn_surface_lowest">#0C0E13</color>
+    <color name="widget_dyn_surface_low">#191C20</color>
+    <color name="widget_dyn_surface">#1D2024</color>
+    <color name="widget_dyn_surface_high">#282A2F</color>
+    <color name="widget_dyn_surface_highest">#33353A</color>
+    <color name="widget_dyn_on_surface">#E2E2E9</color>
+    <color name="widget_dyn_on_surface_variant">#C4C6D0</color>
+    <color name="widget_dyn_track">#29549E</color>
+    <color name="widget_dyn_stop_dot">#8AB0FF</color>
+</resources>

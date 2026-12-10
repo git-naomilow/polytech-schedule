@@ -1,7 +1,6 @@
 package kz.polytech.schedule.ui
 
 import android.app.Application
-import android.graphics.BitmapFactory
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
@@ -13,13 +12,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kz.polytech.schedule.data.AppStorage
+import kz.polytech.schedule.data.ScheduleSyncHelper
 import kz.polytech.schedule.domain.ScheduleResolver
 import kz.polytech.schedule.model.*
 import kz.polytech.schedule.parser.AndroidTesseractOcrEngine
-import kz.polytech.schedule.parser.GeminiVisionParser
-import kz.polytech.schedule.parser.TableGridParser
-import kz.polytech.schedule.parser.TelegramScraper
 import kz.polytech.schedule.ui.theme.AccentTheme
+import kz.polytech.schedule.ui.theme.AppFont
+import kz.polytech.schedule.widget.ScheduleWidgetUpdater
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
@@ -42,7 +41,9 @@ data class UiState(
     val isSyncing: Boolean = false,
     val syncStatusMessage: String? = null,
     val geminiApiKey: String = "",
-    val accentTheme: AccentTheme = AccentTheme.DYNAMIC
+    val accentTheme: AccentTheme = AccentTheme.DYNAMIC,
+    val countdownFormat: CountdownFormat = CountdownFormat.MINUTES,
+    val appFont: AppFont = AppFont.SYSTEM
 )
 
 class ScheduleViewModel(application: Application) : AndroidViewModel(application) {
@@ -59,6 +60,12 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
         val initialAccent = runCatching {
             AccentTheme.valueOf(storage.getAccentThemeName())
         }.getOrDefault(AccentTheme.DYNAMIC)
+        val initialCountdown = runCatching {
+            CountdownFormat.valueOf(storage.getCountdownFormatName())
+        }.getOrDefault(CountdownFormat.MINUTES)
+        val initialFont = runCatching {
+            AppFont.valueOf(storage.getAppFontName())
+        }.getOrDefault(AppFont.SYSTEM)
         val today = LocalDate.now()
         _uiState.update {
             it.copy(
@@ -67,7 +74,9 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
                 nowTime = LocalTime.now(),
                 bellSettings = initialBell,
                 geminiApiKey = apiKey,
-                accentTheme = initialAccent
+                accentTheme = initialAccent,
+                countdownFormat = initialCountdown,
+                appFont = initialFont
             )
         }
         recomputeSchedule(checkMorningPopup = true)
@@ -78,7 +87,12 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
     private fun startClockTicker() {
         viewModelScope.launch {
             while (true) {
-                delay(15_000L)
+                val st = _uiState.value
+                val isLiveChrono = st.countdownFormat == CountdownFormat.CHRONOMETER &&
+                    (st.todayMoment is CurrentMomentState.InClass ||
+                        st.todayMoment is CurrentMomentState.OnBreak ||
+                        st.todayMoment is CurrentMomentState.BeforeClasses)
+                delay(if (isLiveChrono) 1_000L else 15_000L)
                 val newToday = LocalDate.now()
                 val prevToday = _uiState.value.todayDate
                 _uiState.update {
@@ -102,6 +116,7 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
         storage.saveBellSettings(newSettings)
         _uiState.update { it.copy(bellSettings = newSettings) }
         recomputeSchedule(checkMorningPopup = false)
+        refreshWidgetsAsync()
     }
 
     fun updateGeminiApiKey(key: String) {
@@ -112,6 +127,26 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
     fun updateAccentTheme(theme: AccentTheme) {
         storage.setAccentThemeName(theme.name)
         _uiState.update { it.copy(accentTheme = theme) }
+        refreshWidgetsAsync()
+    }
+
+    fun updateCountdownFormat(format: CountdownFormat) {
+        storage.setCountdownFormatName(format.name)
+        _uiState.update { it.copy(countdownFormat = format) }
+        recomputeSchedule(checkMorningPopup = false)
+        refreshWidgetsAsync()
+    }
+
+    fun updateAppFont(font: AppFont) {
+        storage.setAppFontName(font.name)
+        _uiState.update { it.copy(appFont = font) }
+        refreshWidgetsAsync()
+    }
+
+    private fun refreshWidgetsAsync() {
+        viewModelScope.launch {
+            ScheduleWidgetUpdater.refreshAll(getApplication())
+        }
     }
 
     fun openTeacherSummaryForSelectedDate() {
@@ -130,6 +165,7 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
 
     fun onAppResumed() {
         recomputeSchedule(checkMorningPopup = true)
+        refreshWidgetsAsync()
         val nowMs = System.currentTimeMillis()
         if (nowMs - lastResumeSyncMs > 10 * 60_000L) {
             lastResumeSyncMs = nowMs
@@ -160,102 +196,22 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
         _uiState.update { it.copy(isSyncing = true, syncStatusMessage = null) }
 
         viewModelScope.launch {
-            val resultMsg = withContext(Dispatchers.IO) {
-                runCatching {
-                    val posts = TelegramScraper.fetchSchedulePosts()
-                    if (posts.isEmpty()) {
-                        return@runCatching "В ТГК сейчас нет постов с расписанием"
-                    }
-
-                    var newlyParsedCount = 0
-                    val apiKey = storage.getGeminiApiKey()
-
-                    // Check up to 3 most recent schedule posts (e.g. today & tomorrow)
-                    val parsedDates = mutableSetOf<LocalDate>()
-                    for (post in posts.take(3)) {
-                        val existing = storage.loadDayChanges(post.targetDate)
-                        val sheetExists = storage.getCachedSheetFile(post.postId) != null
-                        val isParserCurrent = (existing?.parserVersion ?: 0) >= AppStorage.PARSER_VERSION
-                        if (!forceReparse && existing != null && existing.postId == post.postId && sheetExists && isParserCurrent) {
-                            continue
-                        }
-
-                        val imgBytes = TelegramScraper.downloadBytes(post.imageUrl)
-                        val overrides = if (apiKey.isNotBlank()) {
-                            runCatching {
-                                GeminiVisionParser.parseWithGemini(imgBytes, apiKey)
-                            }.getOrElse {
-                                parseBytesLocally(imgBytes)
-                            }
-                        } else {
-                            parseBytesLocally(imgBytes)
-                        }
-
-                        val record = DayChangesRecord(
-                            targetDate = post.targetDate,
-                            postId = post.postId,
-                            imageUrl = post.imageUrl,
-                            caption = post.caption,
-                            overrides = overrides,
-                            parserVersion = AppStorage.PARSER_VERSION
-                        )
-                        storage.saveDayChanges(record, imgBytes)
-                        parsedDates.add(post.targetDate)
-                        newlyParsedCount++
-                    }
-
-                    // Если после обновления APK в кэше остались записи от старой версии парсера
-                    // (напр. пост уже удалили из ТГК, но jpg лежит локально) — перераспознаём их офлайн.
-                    val today = LocalDate.now()
-                    for (cached in storage.loadAllDayChanges()) {
-                        if (cached.targetDate in parsedDates) continue
-                        if (cached.parserVersion >= AppStorage.PARSER_VERSION) continue
-                        if (cached.targetDate.isBefore(today.minusDays(7))) continue
-                        val cachedFile = storage.getCachedSheetFile(cached.postId) ?: continue
-                        runCatching {
-                            val overrides = parseBytesLocally(cachedFile.readBytes())
-                            storage.saveDayChanges(
-                                cached.copy(
-                                    overrides = overrides,
-                                    parsedAtEpochMs = System.currentTimeMillis(),
-                                    parserVersion = AppStorage.PARSER_VERSION
-                                )
-                            )
-                            newlyParsedCount++
+            val outcome = withContext(Dispatchers.IO) {
+                ScheduleSyncHelper.syncFromTelegram(
+                    context = getApplication(),
+                    storage = storage,
+                    forceReparse = forceReparse,
+                    sharedOcrEngine = {
+                        ocrEngine ?: AndroidTesseractOcrEngine(getApplication()).also {
+                            ocrEngine = it
                         }
                     }
-
-                    if (newlyParsedCount > 0) {
-                        "Изменения из ТГК обновлены"
-                    } else {
-                        "Расписание актуально (ТГК проверен)"
-                    }
-                }.fold(
-                    onSuccess = { it },
-                    onFailure = { err -> "Не удалось обновить ТГК: ${err.localizedMessage ?: "ошибка сети"}" }
                 )
             }
 
-            _uiState.update { it.copy(isSyncing = false, syncStatusMessage = resultMsg) }
+            _uiState.update { it.copy(isSyncing = false, syncStatusMessage = outcome.message) }
             recomputeSchedule(checkMorningPopup = true)
-        }
-    }
-
-    private fun parseBytesLocally(imgBytes: ByteArray): List<RawPairOverride> {
-        val bmp = BitmapFactory.decodeByteArray(imgBytes, 0, imgBytes.size)
-            ?: throw IllegalStateException("Не удалось декодировать изображение расписания")
-        try {
-            val w = bmp.width
-            val h = bmp.height
-            val pixels = IntArray(w * h)
-            bmp.getPixels(pixels, 0, w, 0, 0, w, h)
-
-            val engine = ocrEngine ?: AndroidTesseractOcrEngine(getApplication()).also {
-                ocrEngine = it
-            }
-            return TableGridParser.extractGroupOverrides(pixels, w, h, engine)
-        } finally {
-            bmp.recycle()
+            ScheduleWidgetUpdater.refreshAll(getApplication())
         }
     }
 

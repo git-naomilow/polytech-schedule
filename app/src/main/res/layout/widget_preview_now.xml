@@ -1,0 +1,267 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_widget_shell"
+    android:backgroundTint="@color/widget_dyn_surface"
+    android:orientation="horizontal"
+    android:padding="10dp">
+
+    <!-- Left Hero Card -->
+    <LinearLayout
+        android:layout_width="134dp"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_widget_card_18"
+        android:backgroundTint="@color/widget_dyn_primary_container"
+        android:orientation="vertical"
+        android:padding="10dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:maxLines="1"
+                android:text="2 ПАРА"
+                android:textColor="@color/widget_dyn_on_primary_container"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_widget_pill"
+                android:backgroundTint="@color/widget_dyn_primary"
+                android:paddingStart="6dp"
+                android:paddingTop="2dp"
+                android:paddingEnd="6dp"
+                android:paddingBottom="2dp"
+                android:text="3213"
+                android:textColor="@color/widget_dyn_on_primary"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:gravity="center_vertical"
+            android:maxLines="2"
+            android:text="Стандартные сервисы web/моб"
+            android:textColor="@color/widget_dyn_on_primary_container"
+            android:textSize="12.5sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFeatureSettings="tnum"
+            android:maxLines="1"
+            android:text="38 мин"
+            android:textColor="@color/widget_dyn_on_primary_container"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFeatureSettings="tnum"
+                android:text="до 11:40"
+                android:textColor="@color/widget_dyn_on_primary_muted"
+                android:textSize="9.5sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFeatureSettings="tnum"
+                android:text="58%"
+                android:textColor="@color/widget_dyn_on_primary_muted"
+                android:textSize="9.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="6dp"
+            android:layout_marginTop="4dp"
+            android:background="@drawable/bg_widget_pill"
+            android:backgroundTint="@color/widget_dyn_track"
+            android:orientation="horizontal">
+
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="58"
+                android:background="@drawable/bg_widget_pill"
+                android:backgroundTint="@color/widget_dyn_primary" />
+
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="42" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Right Compact Day Schedule -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="8dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="5dp"
+            android:paddingStart="2dp"
+            android:paddingEnd="2dp"
+            android:text="СЕГОДНЯ · ЕЩЁ 3"
+            android:textColor="@color/widget_dyn_on_surface_variant"
+            android:textSize="9.5sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_widget_mini_top"
+            android:backgroundTint="@color/widget_dyn_surface_lowest"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="5dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="1  Физкультура"
+                android:textColor="@color/widget_dyn_on_surface_variant"
+                android:textSize="11sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_widget_pill"
+                android:backgroundTint="@color/widget_dyn_surface_high"
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp"
+                android:text="Спортзал"
+                android:textColor="@color/widget_dyn_on_surface_variant"
+                android:textSize="9.5sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:background="@drawable/bg_widget_mini_mid"
+            android:backgroundTint="@color/widget_dyn_primary_container"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="5dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="2  Стандартные сервисы"
+                android:textColor="@color/widget_dyn_on_primary_container"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_widget_pill"
+                android:backgroundTint="@color/widget_dyn_primary"
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp"
+                android:text="3213"
+                android:textColor="@color/widget_dyn_on_primary"
+                android:textSize="9.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:background="@drawable/bg_widget_mini_mid"
+            android:backgroundTint="@color/widget_dyn_surface_low"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="5dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="3  Проектирование web"
+                android:textColor="@color/widget_dyn_on_surface"
+                android:textSize="11sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_widget_pill"
+                android:backgroundTint="@color/widget_dyn_surface_high"
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp"
+                android:text="онлайн"
+                android:textColor="@color/widget_dyn_on_surface"
+                android:textSize="9.5sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:background="@drawable/bg_widget_mini_bottom"
+            android:backgroundTint="@color/widget_dyn_surface_low"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="5dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="5  Системная безопасность"
+                android:textColor="@color/widget_dyn_on_surface"
+                android:textSize="11sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_widget_pill"
+                android:backgroundTint="@color/widget_dyn_surface_high"
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp"
+                android:text="1404"
+                android:textColor="@color/widget_dyn_on_surface"
+                android:textSize="9.5sp" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

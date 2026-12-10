@@ -3,6 +3,7 @@ package kz.polytech.schedule.ui.theme
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -11,12 +12,18 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kz.polytech.schedule.R
 
 enum class AccentTheme(
     val label: String,
@@ -28,6 +35,14 @@ enum class AccentTheme(
     SAGE("Шалфей", "Шалфей", Color(0xFF346940)),
     TERRACOTTA("Терракота", "Терракота", Color(0xFF9A4523)),
     VIOLET("Лаванда", "Лаванда", Color(0xFF6351A6))
+}
+
+enum class AppFont(val label: String, val subtitle: String) {
+    SYSTEM("Системный", "Шрифт устройства"),
+    GOOGLE_SANS("Google Sans", "Material 3 Expressive"),
+    ONEST("Onest", "Мягкий кириллический"),
+    NUNITO("Nunito", "Округлый и плавный"),
+    OPENDYSLEXIC("OpenDyslexic", "Для лёгкого чтения")
 }
 
 private val BlueLightColors = lightColorScheme(
@@ -286,8 +301,9 @@ private val VioletDarkColors = darkColorScheme(
     outlineVariant = Color(0xFF48454F)
 )
 
-private val PolyScheduleTypography = Typography(
+private fun buildTypography(fontFamily: FontFamily): Typography = Typography(
     displaySmall = TextStyle(
+        fontFamily = fontFamily,
         fontSize = 32.sp,
         lineHeight = 38.sp,
         fontWeight = FontWeight.Bold,
@@ -295,53 +311,63 @@ private val PolyScheduleTypography = Typography(
         fontFeatureSettings = "tnum"
     ),
     headlineMedium = TextStyle(
+        fontFamily = fontFamily,
         fontSize = 26.sp,
         lineHeight = 32.sp,
         fontWeight = FontWeight.Bold,
         letterSpacing = (-0.25).sp
     ),
     titleLarge = TextStyle(
+        fontFamily = fontFamily,
         fontSize = 20.sp,
         lineHeight = 26.sp,
         fontWeight = FontWeight.SemiBold
     ),
     titleMedium = TextStyle(
+        fontFamily = fontFamily,
         fontSize = 16.sp,
         lineHeight = 22.sp,
         fontWeight = FontWeight.SemiBold
     ),
     titleSmall = TextStyle(
+        fontFamily = fontFamily,
         fontSize = 14.sp,
         lineHeight = 20.sp,
         fontWeight = FontWeight.SemiBold
     ),
     bodyLarge = TextStyle(
+        fontFamily = fontFamily,
         fontSize = 15.sp,
         lineHeight = 22.sp,
         fontWeight = FontWeight.Normal
     ),
     bodyMedium = TextStyle(
+        fontFamily = fontFamily,
         fontSize = 14.sp,
         lineHeight = 20.sp,
         fontWeight = FontWeight.Normal
     ),
     bodySmall = TextStyle(
+        fontFamily = fontFamily,
         fontSize = 12.sp,
         lineHeight = 16.sp,
         fontWeight = FontWeight.Normal
     ),
     labelLarge = TextStyle(
+        fontFamily = fontFamily,
         fontSize = 14.sp,
         lineHeight = 20.sp,
         fontWeight = FontWeight.SemiBold
     ),
     labelMedium = TextStyle(
+        fontFamily = fontFamily,
         fontSize = 12.sp,
         lineHeight = 16.sp,
         fontWeight = FontWeight.Medium,
         fontFeatureSettings = "tnum"
     ),
     labelSmall = TextStyle(
+        fontFamily = fontFamily,
         fontSize = 11.sp,
         lineHeight = 14.sp,
         fontWeight = FontWeight.Medium,
@@ -349,6 +375,57 @@ private val PolyScheduleTypography = Typography(
         fontFeatureSettings = "tnum"
     )
 )
+
+@OptIn(ExperimentalTextApi::class)
+private fun variableFontFamily(resId: Int): FontFamily = FontFamily(
+    Font(
+        resId = resId,
+        weight = FontWeight.Normal,
+        variationSettings = FontVariation.Settings(FontVariation.weight(400))
+    ),
+    Font(
+        resId = resId,
+        weight = FontWeight.Medium,
+        variationSettings = FontVariation.Settings(FontVariation.weight(500))
+    ),
+    Font(
+        resId = resId,
+        weight = FontWeight.SemiBold,
+        variationSettings = FontVariation.Settings(FontVariation.weight(600))
+    ),
+    Font(
+        resId = resId,
+        weight = FontWeight.Bold,
+        variationSettings = FontVariation.Settings(FontVariation.weight(700))
+    )
+)
+
+fun appFontFamily(appFont: AppFont): FontFamily = when (appFont) {
+    AppFont.SYSTEM -> FontFamily.Default
+    AppFont.GOOGLE_SANS -> variableFontFamily(R.font.google_sans_var)
+    AppFont.ONEST -> variableFontFamily(R.font.onest_var)
+    AppFont.NUNITO -> variableFontFamily(R.font.nunito_var)
+    AppFont.OPENDYSLEXIC -> FontFamily(
+        Font(R.font.opendyslexic_regular, FontWeight.Normal),
+        Font(R.font.opendyslexic_regular, FontWeight.Medium),
+        Font(R.font.opendyslexic_bold, FontWeight.SemiBold),
+        Font(R.font.opendyslexic_bold, FontWeight.Bold)
+    )
+}
+
+fun lightColorSchemeFor(accentTheme: AccentTheme): ColorScheme = when (accentTheme) {
+    AccentTheme.DYNAMIC, AccentTheme.BLUE -> BlueLightColors
+    AccentTheme.SAGE -> SageLightColors
+    AccentTheme.TERRACOTTA -> TerracottaLightColors
+    AccentTheme.VIOLET -> VioletLightColors
+}
+
+fun darkColorSchemeFor(accentTheme: AccentTheme): ColorScheme = when (accentTheme) {
+    AccentTheme.DYNAMIC, AccentTheme.BLUE -> BlueDarkColors
+    AccentTheme.SAGE -> SageDarkColors
+    AccentTheme.TERRACOTTA -> TerracottaDarkColors
+    AccentTheme.VIOLET -> VioletDarkColors
+}
 
 private val PolyScheduleShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
@@ -361,6 +438,7 @@ private val PolyScheduleShapes = Shapes(
 @Composable
 fun PolyScheduleTheme(
     accentTheme: AccentTheme = AccentTheme.DYNAMIC,
+    appFont: AppFont = AppFont.SYSTEM,
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
@@ -378,10 +456,11 @@ fun PolyScheduleTheme(
         AccentTheme.TERRACOTTA -> if (darkTheme) TerracottaDarkColors else TerracottaLightColors
         AccentTheme.VIOLET -> if (darkTheme) VioletDarkColors else VioletLightColors
     }
+    val typography = remember(appFont) { buildTypography(appFontFamily(appFont)) }
 
     MaterialTheme(
         colorScheme = colorScheme,
-        typography = PolyScheduleTypography,
+        typography = typography,
         shapes = PolyScheduleShapes,
         content = content
     )

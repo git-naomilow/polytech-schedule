@@ -10,6 +10,11 @@ enum class DurationMode {
     CUSTOM
 }
 
+enum class CountdownFormat(val label: String, val example: String) {
+    MINUTES("Минуты", "38 мин"),
+    CHRONOMETER("Таймер", "37:42")
+}
+
 data class PairTimeSlot(
     val pairNumber: Int,
     val start: LocalTime,
@@ -80,18 +85,21 @@ sealed class CurrentMomentState {
         val current: ResolvedPairItem,
         val minutesRemaining: Long,
         val progressFraction: Float,
-        val nextPair: ResolvedPairItem?
+        val nextPair: ResolvedPairItem?,
+        val secondsRemaining: Long = minutesRemaining * 60
     ) : CurrentMomentState()
 
     data class OnBreak(
         val nextPair: ResolvedPairItem,
         val minutesUntilStart: Long,
-        val isWindow: Boolean // true если между парами окно (отменили пару или пустой слот)
+        val isWindow: Boolean, // true если между парами окно (отменили пару или пустой слот)
+        val secondsUntilStart: Long = minutesUntilStart * 60
     ) : CurrentMomentState()
 
     data class BeforeClasses(
         val firstPair: ResolvedPairItem,
-        val minutesUntilStart: Long
+        val minutesUntilStart: Long,
+        val secondsUntilStart: Long = minutesUntilStart * 60
     ) : CurrentMomentState()
 
     data class ClassesFinished(

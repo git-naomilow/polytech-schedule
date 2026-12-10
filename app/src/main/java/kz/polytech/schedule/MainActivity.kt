@@ -20,7 +20,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val uiState by viewModel.uiState.collectAsState()
-            PolyScheduleTheme(accentTheme = uiState.accentTheme) {
+            PolyScheduleTheme(
+                accentTheme = uiState.accentTheme,
+                appFont = uiState.appFont
+            ) {
                 MainScreen(viewModel)
             }
         }

@@ -132,6 +132,7 @@ import androidx.compose.ui.window.DialogProperties
 import kz.polytech.schedule.data.AppStorage
 import kz.polytech.schedule.model.BellSettings
 import kz.polytech.schedule.model.ChangeType
+import kz.polytech.schedule.model.CountdownFormat
 import kz.polytech.schedule.model.CurrentMomentState
 import kz.polytech.schedule.model.DayChangesRecord
 import kz.polytech.schedule.model.DurationMode
@@ -139,6 +140,9 @@ import kz.polytech.schedule.model.PairTimeSlot
 import kz.polytech.schedule.model.PolytechData
 import kz.polytech.schedule.model.ResolvedPairItem
 import kz.polytech.schedule.ui.theme.AccentTheme
+import kz.polytech.schedule.ui.theme.AppFont
+import kz.polytech.schedule.ui.theme.appFontFamily
+import kz.polytech.schedule.widget.WidgetFormatters
 import java.io.File
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -267,7 +271,7 @@ fun MainScreen(vm: ScheduleViewModel) {
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item(key = "now_card") {
-                NowCard(state.todayMoment)
+                NowCard(state.todayMoment, state.countdownFormat)
             }
 
             item(key = "week_selector") {
@@ -361,9 +365,13 @@ fun MainScreen(vm: ScheduleViewModel) {
         SettingsSheet(
             bell = state.bellSettings,
             accentTheme = state.accentTheme,
+            appFont = state.appFont,
+            countdownFormat = state.countdownFormat,
             geminiKey = state.geminiApiKey,
             onBellChange = vm::updateBellSettings,
             onAccentChange = vm::updateAccentTheme,
+            onAppFontChange = vm::updateAppFont,
+            onCountdownFormatChange = vm::updateCountdownFormat,
             onKeyChange = vm::updateGeminiApiKey,
             onForceReparse = {
                 vm.syncFromTelegram(forceReparse = true)
@@ -386,14 +394,25 @@ fun MainScreen(vm: ScheduleViewModel) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun NowCard(moment: CurrentMomentState) {
+private fun NowCard(
+    moment: CurrentMomentState,
+    countdownFormat: CountdownFormat
+) {
     val cs = MaterialTheme.colorScheme
+    val cardKey = when (moment) {
+        is CurrentMomentState.InClass -> "in_${moment.current.pairNumber}"
+        is CurrentMomentState.OnBreak -> "break_${moment.nextPair.pairNumber}_${moment.isWindow}"
+        is CurrentMomentState.BeforeClasses -> "before_${moment.firstPair.pairNumber}"
+        is CurrentMomentState.ClassesFinished -> "finished"
+        CurrentMomentState.DayOffNoClasses -> "dayoff"
+    }
 
     AnimatedContent(
-        targetState = moment,
+        targetState = cardKey,
         transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) },
         label = "nowCard"
-    ) { m ->
+    ) { _ ->
+        val m = moment
         val (container, onContainer) = when (m) {
             is CurrentMomentState.InClass -> cs.primaryContainer to cs.onPrimaryContainer
             is CurrentMomentState.OnBreak, is CurrentMomentState.BeforeClasses ->
@@ -463,12 +482,20 @@ private fun NowCard(moment: CurrentMomentState) {
                                 modifier = Modifier.weight(1f)
                             )
                             Column(horizontalAlignment = Alignment.End) {
+                                val countdownText = WidgetFormatters.formatCountdown(
+                                    seconds = m.secondsRemaining,
+                                    minutes = m.minutesRemaining,
+                                    format = countdownFormat
+                                )
+                                val isLong = WidgetFormatters.isLongCountdown(countdownText)
                                 Text(
-                                    text = formatMinutes(m.minutesRemaining),
+                                    text = countdownText,
                                     style = MaterialTheme.typography.displaySmall.copy(
-                                        fontSize = 28.sp,
-                                        lineHeight = 32.sp
-                                    )
+                                        fontSize = if (isLong) 22.sp else 28.sp,
+                                        lineHeight = if (isLong) 26.sp else 32.sp
+                                    ),
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                                 Text(
                                     text = "до конца",
@@ -558,6 +585,8 @@ private fun NowCard(moment: CurrentMomentState) {
                             label = if (m.isWindow) "ОКНО" else "ПЕРЕМЕНА",
                             showClockIcon = true,
                             minutesUntilStart = m.minutesUntilStart,
+                            secondsUntilStart = m.secondsUntilStart,
+                            countdownFormat = countdownFormat,
                             pair = m.nextPair,
                             onContainer = onContainer
                         )
@@ -568,6 +597,8 @@ private fun NowCard(moment: CurrentMomentState) {
                             label = "ДО НАЧАЛА ПАР",
                             showClockIcon = false,
                             minutesUntilStart = m.minutesUntilStart,
+                            secondsUntilStart = m.secondsUntilStart,
+                            countdownFormat = countdownFormat,
                             pair = m.firstPair,
                             onContainer = onContainer
                         )
@@ -672,6 +703,8 @@ private fun UpcomingMomentContent(
     label: String,
     showClockIcon: Boolean,
     minutesUntilStart: Long,
+    secondsUntilStart: Long,
+    countdownFormat: CountdownFormat,
     pair: ResolvedPairItem,
     onContainer: Color
 ) {
@@ -722,8 +755,14 @@ private fun UpcomingMomentContent(
             color = onContainer.copy(alpha = 0.8f)
         )
         Text(
-            text = formatMinutes(minutesUntilStart),
-            style = MaterialTheme.typography.displaySmall
+            text = WidgetFormatters.formatCountdown(
+                seconds = secondsUntilStart,
+                minutes = minutesUntilStart,
+                format = countdownFormat
+            ),
+            style = MaterialTheme.typography.displaySmall,
+            maxLines = 1,
+            softWrap = false
         )
     }
 
@@ -1479,9 +1518,13 @@ private fun TeacherSummaryDialog(
 private fun SettingsSheet(
     bell: BellSettings,
     accentTheme: AccentTheme,
+    appFont: AppFont,
+    countdownFormat: CountdownFormat,
     geminiKey: String,
     onBellChange: (BellSettings) -> Unit,
     onAccentChange: (AccentTheme) -> Unit,
+    onAppFontChange: (AppFont) -> Unit,
+    onCountdownFormatChange: (CountdownFormat) -> Unit,
     onKeyChange: (String) -> Unit,
     onForceReparse: () -> Unit,
     onDismiss: () -> Unit
@@ -1744,6 +1787,87 @@ private fun SettingsSheet(
                                 }
                             }
                         }
+                    }
+
+                    HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.6f))
+
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "ШРИФТ ПРИЛОЖЕНИЯ И ВИДЖЕТОВ",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = cs.onSurfaceVariant,
+                            letterSpacing = 0.5.sp
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            AppFont.entries.forEach { preset ->
+                                val selected = preset == appFont
+                                Surface(
+                                    onClick = { onAppFontChange(preset) },
+                                    color = if (selected) cs.secondaryContainer else cs.surfaceContainerLowest,
+                                    contentColor = if (selected) cs.onSecondaryContainer else cs.onSurface,
+                                    shape = CircleShape,
+                                    border = BorderStroke(
+                                        width = 1.dp,
+                                        color = if (selected) cs.primary else cs.outlineVariant
+                                    ),
+                                    modifier = Modifier.heightIn(min = 42.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = preset.label,
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontFamily = appFontFamily(preset)
+                                            ),
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        if (selected) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Check,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.6f))
+
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "ВИД ОТСЧЁТА ВРЕМЕНИ",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = cs.onSurfaceVariant,
+                            letterSpacing = 0.5.sp
+                        )
+                        val formats = CountdownFormat.entries
+                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                            formats.forEachIndexed { idx, fmt ->
+                                SegmentedButton(
+                                    selected = countdownFormat == fmt,
+                                    onClick = { onCountdownFormatChange(fmt) },
+                                    shape = SegmentedButtonDefaults.itemShape(idx, formats.size)
+                                ) {
+                                    Text("${fmt.label} · ${fmt.example}", maxLines = 1)
+                                }
+                            }
+                        }
+                        Text(
+                            text = "Применяется на главном экране и в виджетах рабочего стола.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.onSurfaceVariant
+                        )
                     }
                 }
             }
@@ -2008,16 +2132,6 @@ private fun formatDateLong(d: LocalDate): String {
     val dow = d.dayOfWeek.getDisplayName(TextStyle.FULL, RU).replaceFirstChar { it.uppercase() }
     val month = d.month.getDisplayName(TextStyle.FULL, RU)
     return "$dow, ${d.dayOfMonth} $month"
-}
-
-private fun formatMinutes(total: Long): String {
-    val h = total / 60
-    val m = total % 60
-    return when {
-        h > 0 && m > 0 -> "$h ч $m мин"
-        h > 0 -> "$h ч"
-        else -> "$m мин"
-    }
 }
 
 private fun pluralChanges(n: Int): String {

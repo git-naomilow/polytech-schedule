@@ -297,8 +297,9 @@ object ScheduleResolver {
 
         val firstActive = activePairs.first()
         if (now.isBefore(firstActive.timeSlot.start)) {
+            val secs = Duration.between(now, firstActive.timeSlot.start).seconds.coerceAtLeast(1)
             val mins = Duration.between(now, firstActive.timeSlot.start).toMinutes().coerceAtLeast(1)
-            return CurrentMomentState.BeforeClasses(firstActive, mins)
+            return CurrentMomentState.BeforeClasses(firstActive, mins, secs)
         }
 
         for ((idx, item) in activePairs.withIndex()) {
@@ -307,24 +308,28 @@ object ScheduleResolver {
             if (!now.isBefore(start) && now.isBefore(end)) {
                 val totalSec = Duration.between(start, end).seconds.coerceAtLeast(1)
                 val elapsedSec = Duration.between(start, now).seconds.coerceAtLeast(0)
-                val remMin = ((totalSec - elapsedSec + 59) / 60).coerceAtLeast(1)
+                val remSec = (totalSec - elapsedSec).coerceAtLeast(1)
+                val remMin = ((remSec + 59) / 60).coerceAtLeast(1)
                 val progress = (elapsedSec.toFloat() / totalSec.toFloat()).coerceIn(0f, 1f)
                 val nextActive = activePairs.getOrNull(idx + 1)
                 return CurrentMomentState.InClass(
                     current = item,
                     minutesRemaining = remMin,
                     progressFraction = progress,
-                    nextPair = nextActive
+                    nextPair = nextActive,
+                    secondsRemaining = remSec
                 )
             }
             if (now.isBefore(start)) {
+                val secs = Duration.between(now, start).seconds.coerceAtLeast(1)
                 val mins = Duration.between(now, start).toMinutes().coerceAtLeast(1)
                 val prevActive = activePairs.getOrNull(idx - 1)
                 val isWindow = prevActive != null && (item.pairNumber - prevActive.pairNumber > 1)
                 return CurrentMomentState.OnBreak(
                     nextPair = item,
                     minutesUntilStart = mins,
-                    isWindow = isWindow
+                    isWindow = isWindow,
+                    secondsUntilStart = secs
                 )
             }
         }

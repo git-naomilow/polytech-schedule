@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_now_label">Расписание · Сейчас (4×2)</string>
+    <string name="widget_now_description">Текущая пара, таймер с прогресс-баром и компактный список на сегодня (изменяемый размер от 2×2 до 4×4).</string>
+    <string name="widget_day_label">Расписание · День (4×4)</string>
+    <string name="widget_day_description">Карточка «Сейчас» и полное расписание на сегодня с учётом замен из ТГК (изменяемый размер от 2×2 до 4×4).</string>
+</resources>
